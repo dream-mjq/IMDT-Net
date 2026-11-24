@@ -33,7 +33,7 @@ parser = argparse.ArgumentParser(description='3D UX-Net hyperparameters for medi
                 
 parser.add_argument('--root', type=str, default='', help='Root folder of all your images and labels')
 parser.add_argument('--output', type=str, default='', help='Output folder for both tensorboard and the best model')
-parser.add_argument('--dataset', type=str, default='flare', help='Datasets: {feta, flare, amos}, Fyi: You can add your dataset here')
+parser.add_argument('--dataset', type=str, default='feta', help='Dataset configuration: feta or other')
 
                               
 parser.add_argument(
@@ -103,7 +103,7 @@ seed_everything(args.seed)
 
 print('Used GPU: {}'.format(args.gpu))
 
-train_samples, valid_samples,test_sample, out_classes = data_loader(args)
+train_samples, valid_samples, _, out_classes = data_loader(args)
 
 train_files = [
     {"image": image_name1,"image2": image_name2,"image3": image_name3,"image4": image_name4, "label": label_name, "label1": label_name1,"label2": label_name2,"label3": label_name3,"label4": label_name4}
@@ -115,13 +115,7 @@ val_files = [
     for image_name1,image_name2,image_name3,image_name4, label_name,label_name1,label_name2,label_name3,label_name4 in zip(valid_samples['images1'],valid_samples['images2'],valid_samples['images3'],valid_samples['images4'], valid_samples['labels'], valid_samples['labels1'],valid_samples['labels2'],valid_samples['labels3'],valid_samples['labels4'])
 ]
 
-test_files = [
-    {"image": image_name1,"image2": image_name2,"image3": image_name3,"image4": image_name4, "label": label_name, "label1": label_name1,"label2": label_name2,"label3": label_name3,"label4": label_name4}
-    for image_name1,image_name2,image_name3,image_name4, label_name,label_name1,label_name2,label_name3,label_name4 in zip(test_sample['images1'],test_sample['images2'],test_sample['images3'],test_sample['images4'], test_sample['labels'], test_sample['labels1'],test_sample['labels2'],test_sample['labels3'],test_sample['labels4'])
-]
-
-
-train_transforms, val_transforms ,test_transforms = data_transforms(args)
+train_transforms, val_transforms, _ = data_transforms(args)
 
                       
 print('Start caching datasets!')
@@ -152,19 +146,6 @@ val_loader = DataLoader(
     worker_init_fn=seed_worker,
     generator=val_generator,
 )
-test_ds = CacheDataset(
-    data=test_files, transform=test_transforms, cache_rate=args.cache_rate, num_workers=args.num_workers)
-test_generator = torch.Generator()
-test_generator.manual_seed(args.seed)
-test_loader = DataLoader(
-    test_ds,
-    batch_size=1,
-    num_workers=args.num_workers,
-    worker_init_fn=seed_worker,
-    generator=test_generator,
-)
-
-                            
 device = torch.device("cuda:0")
 if args.network == 'unet2':
     model = UNetDualDecoder(img_ch=4, output_ch=1).cuda()
@@ -345,119 +326,6 @@ def validation(epoch_iterator_val):
     writer.add_scalar('Validation CTV70 Segmentation Loss',mean_dice_val4, global_step)
     return mean_dice_val,mean_dice_val1,mean_dice_val2,mean_dice_val3,mean_dice_val4
 
-def test(epoch_iterator_test):
-    model.eval()
-    dice_vals = list()
-    dice_vals1 = list()
-    dice_vals2 = list()
-    dice_vals3 = list()
-    dice_vals4 = list()
-    with torch.no_grad():
-        for step, batch in enumerate(epoch_iterator_test):
-            torch.cuda.empty_cache()
-            model.zero_grad()
-            x1,x2,x3,x4, val_labels, val_labels1,val_labels2,val_labels3,val_labels4, = (batch["image"].cuda(),batch["image2"].cuda(),batch["image3"].cuda(),batch["image4"].cuda(),batch["label"].cuda(),batch["label1"].cuda(),batch["label2"].cuda(),batch["label3"].cuda(),batch["label4"].cuda())
-            val_inputs = torch.cat((x1,x2,x3,x4),dim=1)
-            del x1,x2,x3,x4
-            torch.cuda.empty_cache()
-            val_outputs = sliding_window_inference(val_inputs, (96, 96, 96), 1, model)
-            del val_inputs
-            torch.cuda.empty_cache()
-            val_labels_list = decollate_batch(val_labels)
-            val_labels_convert = [
-                post_label(val_label_tensor) for val_label_tensor in val_labels_list
-            ]
-            val_outputs_list = decollate_batch(val_outputs[0].detach())
-            val_output_convert = [
-                post_pred(val_pred_tensor) for val_pred_tensor in val_outputs_list
-            ]
-            dice_metric(y_pred=val_output_convert, y=val_labels_convert)
-            dice = dice_metric.aggregate().item()
-            dice_vals.append(dice)
-            
-            dice_metric.reset()
-            
-            val_labels_list = decollate_batch(val_labels1)
-            val_labels_convert = [
-                post_label(val_label_tensor) for val_label_tensor in val_labels_list
-            ]
-            val_outputs_list = decollate_batch(val_outputs[1].detach())
-            val_output_convert = [
-                post_pred(val_pred_tensor) for val_pred_tensor in val_outputs_list
-            ]
-            dice_metric1(y_pred=val_output_convert, y=val_labels_convert)
-            dice1 = dice_metric1.aggregate().item()
-            dice_vals1.append(dice1)
-            
-            dice_metric1.reset()
-
-
-            torch.cuda.empty_cache()
-            val_labels_list = decollate_batch(val_labels2.detach())
-            val_labels_convert = [
-                post_label(val_label_tensor) for val_label_tensor in val_labels_list
-            ]
-            val_outputs_list = decollate_batch(val_outputs[2].detach())
-            val_output_convert = [
-                post_pred(val_pred_tensor) for val_pred_tensor in val_outputs_list
-            ]
-            dice_metric2(y_pred=val_output_convert, y=val_labels_convert)
-            dice2 = dice_metric2.aggregate().item()
-            dice_vals2.append(dice2)
-            
-            dice_metric2.reset()
-            torch.cuda.empty_cache()
-            val_labels_list = decollate_batch(val_labels3.detach())
-            val_labels_convert = [
-                post_label(val_label_tensor) for val_label_tensor in val_labels_list
-            ]
-            val_outputs_list = decollate_batch(val_outputs[3])
-            val_output_convert = [
-                post_pred(val_pred_tensor) for val_pred_tensor in val_outputs_list
-            ]
-            dice_metric3(y_pred=val_output_convert, y=val_labels_convert)
-            dice3 = dice_metric3.aggregate().item()
-            dice_vals3.append(dice3)
-            
-            dice_metric3.reset()
-            torch.cuda.empty_cache()
-            val_labels_list = decollate_batch(val_labels4)
-            val_labels_convert = [
-                post_label(val_label_tensor) for val_label_tensor in val_labels_list
-            ]
-            val_outputs_list = decollate_batch(val_outputs[4])
-            val_output_convert = [
-                post_pred(val_pred_tensor) for val_pred_tensor in val_outputs_list
-            ]
-            dice_metric4(y_pred=val_output_convert, y=val_labels_convert)
-            dice4 = dice_metric4.aggregate().item()
-            dice_vals4.append(dice4)
-            
-            dice_metric4.reset()
-            torch.cuda.empty_cache()
-
-            epoch_iterator_test.set_description(
-                "test (%d / %d Steps) (dice=%2.5f)(dice=%2.5f)(dice=%2.5f)(dice=%2.5f)(dice=%2.5f)" % (global_step, 10.0, dice, dice1,dice2,dice3,dice4)
-            )
-        dice_metric.reset()
-        dice_metric1.reset()
-        dice_metric2.reset()
-        dice_metric3.reset()
-        dice_metric4.reset()
-    mean_dice_val = np.mean(dice_vals)
-    mean_dice_val1 = np.mean(dice_vals1)
-    mean_dice_val2 = np.mean(dice_vals2)
-    mean_dice_val3 = np.mean(dice_vals3)
-    mean_dice_val4 = np.mean(dice_vals4)
-    writer.add_scalar('test organ Segmentation Loss', mean_dice_val, global_step)
-    writer.add_scalar('test GTV_n Segmentation Loss', mean_dice_val1, global_step)
-    writer.add_scalar('test GTV_p Segmentation Loss', mean_dice_val2, global_step)
-    writer.add_scalar('test CTV63 Segmentation Loss', mean_dice_val3, global_step)
-    writer.add_scalar('test CTV70 Segmentation Loss',mean_dice_val4, global_step)
-    return mean_dice_val,mean_dice_val1,mean_dice_val2,mean_dice_val3,mean_dice_val4
-
-
-
 def train(global_step, train_loader, dice_val_best, global_step_best):
     epoch_iterator = tqdm(
         train_loader, desc="Training (X / X Steps) (loss=X.X)", dynamic_ncols=True
@@ -511,9 +379,9 @@ def train(global_step, train_loader, dice_val_best, global_step_best):
             global_step % eval_num == 0 and global_step != 0
         ) or global_step == max_iterations:
             epoch_iterator_val = tqdm(
-                val_loader, desc="val (X / X Steps) (dice=X.X)", dynamic_ncols=True
+                val_loader, desc="Validation (X / X Steps) (dice=X.X)", dynamic_ncols=True
             )
-            dice_val,dice_val1,dice_val2,dice_val3,dice_val4 = test(epoch_iterator_val)
+            dice_val,dice_val1,dice_val2,dice_val3,dice_val4 = validation(epoch_iterator_val)
             dice_val_avg = (dice_val+dice_val1+dice_val2+dice_val3+dice_val4)/5
             if dice_val_avg > dice_val_best:
                 dice_val_best = dice_val_avg
@@ -546,16 +414,6 @@ def train(global_step, train_loader, dice_val_best, global_step_best):
             torch.save(
                     model.state_dict(), os.path.join(root_dir, "last_epoch_model.pth")
                 )
-        if global_step == max_iterations:
-            model.load_state_dict(torch.load(os.path.join(root_dir, "best_metric_model.pth")))
-            epoch_iterator_test = tqdm(
-                test_loader, desc="test (X / X Steps) (dice=X.X)", dynamic_ncols=True
-            )
-            dice_val,dice_val1,dice_val2,dice_val3,dice_val4 = test(epoch_iterator_test)
-            print( "Current best test Dice: {},{},{},{},{}".format(
-                     dice_val, dice_val1,dice_val2,dice_val3,dice_val4
-                    ),file=write_txt
-                )
         global_step += 1
     return global_step, dice_val_best, global_step_best
 
@@ -578,5 +436,6 @@ while global_step < max_iterations:
     global_step, dice_val_best, global_step_best = train(
         global_step, train_loader, dice_val_best, global_step_best
     )
+write_txt.close()
 
 

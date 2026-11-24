@@ -13,14 +13,10 @@ def data_loader(args):
     print('Start to load data from directory: {}'.format(root_dir))
     if dataset == 'feta':
         out_classes = 20
-    elif dataset == 'zero':
-        out_classes = 20
-    elif dataset == 'flare':
-        out_classes = 5
-    elif dataset == 'amos':
-        out_classes = 16
-    elif dataset == 'npc':
-        out_classes = 13
+    elif dataset == "other":
+        out_classes = 2
+    else:
+        raise ValueError("Unsupported dataset configuration: {}".format(dataset))
     if args.mode == 'train':
         train_samples = {}
         valid_samples = {}

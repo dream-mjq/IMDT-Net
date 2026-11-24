@@ -12,11 +12,15 @@ pip install -r requirements.txt
 
 ## Main Entry Points
 
-- `train_multimodal.py`: train with `stage1` ordinary backpropagation or `stage2` hierarchical gradient surgery.
-- `test_multimodal.py`: run multimodal segmentation inference.
+- `train.py`: train with `stage1` ordinary backpropagation or `stage2` hierarchical gradient surgery.
+- `test.py`: run multimodal segmentation inference.
 - `benchmark_models.py`: measure parameter count, FLOPs, inference time, and peak GPU memory.
 - `evaluate_segmentation.py`: calculate Dice and ASSD metrics.
-- `train_sparse3.sh`: example end-to-end train, test, and evaluation command.
+- `train.sh`: train the model and validate it during training.
+- `test.sh`: run inference on the test set using the best validation checkpoint.
+- `test_evaluate.sh`: calculate test-set Dice and ASSD metrics.
+
+The repository includes a small synthetic NIfTI dataset under `dataset/` for checking the data-loading pipeline. Run the scripts from the repository directory, or override the paths with `DATASET_ROOT`, `OUTPUT_ROOT`, and `GPU`.
 
 ## Networks
 
@@ -29,11 +33,11 @@ The network implementations are kept in `networks/`. SegDINO and Serp-Mamba are 
 Stage 1 uses ordinary backpropagation:
 
 ```bash
-python train_multimodal.py --network fusion_dual_sparse3 --stage stage1 ...
+python train.py --network fusion_dual_sparse3 --stage stage1 ...
 ```
 
 Stage 2 uses MGDA and CAGrad hierarchical gradient surgery:
 
 ```bash
-python train_multimodal.py --network fusion_dual_sparse3 --stage stage2 --surgery_c 0.4 ...
+python train.py --network fusion_dual_sparse3 --stage stage2 --surgery_c 0.4 ...
 ```

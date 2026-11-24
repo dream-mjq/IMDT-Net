@@ -18,7 +18,7 @@ parser = argparse.ArgumentParser(description='3D UX-Net inference hyperparameter
                 
 parser.add_argument('--root', type=str, default='', help='Root folder of all your images and labels')
 parser.add_argument('--output', type=str, default='', help='Output folder for both tensorboard and the best model')
-parser.add_argument('--dataset', type=str, default='feta', help='Datasets: {feta, flare, amos}, Fyi: You can add your dataset here')
+parser.add_argument('--dataset', type=str, default='feta', help='Dataset configuration: feta or other')
 
                                
 parser.add_argument(
