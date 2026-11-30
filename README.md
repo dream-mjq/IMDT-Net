@@ -5,8 +5,8 @@ This directory contains the training, inference, benchmarking, and evaluation co
 ## Environment
 
 ```bash
-conda create -n tumor python=3.8
-conda activate tumor
+conda create -n IMDT python=3.8
+conda activate IMDT
 pip install -r requirements.txt
 ```
 
