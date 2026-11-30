@@ -22,6 +22,13 @@ pip install -r requirements.txt
 
 The repository includes a small synthetic NIfTI dataset under `dataset/` for checking the data-loading pipeline. Run the scripts from the repository directory, or override the paths with `DATASET_ROOT`, `OUTPUT_ROOT`, and `GPU`.
 
+## Datasets
+
+The experiments use the following publicly available datasets:
+
+- [HaN-Seg](https://zenodo.org/records/7442914)
+- [SegRap2023](https://segrap2023.grand-challenge.org/)
+
 ## Networks
 
 The primary model is `fusion_dual_sparse3`. Additional comparison models are `unet2`, `segdino`, `serp_mamba`, `3DUXNET`, `SwinUNETR`, and `UNETR2` (the local UNETR++ implementation).
